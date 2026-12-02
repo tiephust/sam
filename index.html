@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sổ ghi Sâm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: gọn, vui, như sổ điểm giữa chiếu bài
+   IDEA: mặt bàn nỉ xanh với 4 lá bài - mỗi lá là một người
+   PICTURE: 4 lá bài lớn với tổng điểm
+   COLOUR and TYPE: nỉ xanh, giấy bài trắng, đỏ cơ nhấn; Be Vietnam Pro
+   LAYOUT: bàn trên, ô nhập ván một cột, lịch sử dưới */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f2,#0d1411);--ink:light-dark(#14201a,#e9efe9);--mute:light-dark(#5b6b62,#9db0a5);--card:light-dark(#fff,#16211c);--line:light-dark(#d9e1db,#2a3a32);--felt:#0e4d33;--red:#d7263d;--paper:#fffdf8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:900px;margin:0 auto}
+h1,h2{margin:0;line-height:1.05;font-weight:800}
+h1{font-size:clamp(30px,6vw,44px)}h2{font-size:22px;margin-bottom:12px}
+.table{background:radial-gradient(ellipse at 50% 40%,#13603f,var(--felt) 55%,#0a3a27);color:#eaf5ee}
+.table p{margin:6px 0 18px;color:#b9d9c6}
+.players{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.pc{position:relative;background:var(--paper);color:#1a1a1a;border-radius:14px;padding:12px;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:6px;text-align:center;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.pc .s{position:absolute;top:8px;left:10px;font-size:20px;font-weight:800}
+.pc .nm{font-size:20px;font-weight:800}
+.pc .pt{font-size:clamp(32px,7vw,50px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.pos{color:#0b7a43}.neg{color:var(--red)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px}
+button:focus-visible,input:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+.table button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
+.primary{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important;font-weight:700;width:100%;font-size:18px;min-height:52px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,3vw,24px)}
+.hint{color:var(--mute);font-size:14px;margin:-4px 0 12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.row button{text-align:left;font-weight:700;font-size:18px}
+.row button[aria-pressed=true]{background:var(--felt);border-color:var(--felt);color:#fff}
+.row input{font:inherit;font-size:22px;font-weight:700;text-align:right;width:100%;min-height:52px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 12px}
+.row .got{font-size:22px;font-weight:800;text-align:right;padding-right:12px}
+.err{color:var(--red);font-weight:700;min-height:24px;margin:10px 0 6px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tfoot td{font-weight:800;border-bottom:0}
+td button{min-height:36px;padding:4px 10px;font-size:14px}
+.empty{color:var(--mute);text-align:left}
+.scroll{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14201a;color:#fff;padding:10px 18px;border-radius:99px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}
+@media(max-width:600px){.players{grid-template-columns:repeat(2,minmax(0,1fr))}.pc{min-height:120px}}
+</style>
+</head>
+<body>
+<section class="band table">
+  <div class="wrap">
+    <h1>Sổ ghi Sâm</h1>
+    <p id="sub">Chưa có ván nào</p>
+    <div class="players" id="players"></div>
+    <div class="tools">
+      <button id="undo">Hoàn tác ván cuối</button>
+      <button id="copy">Chép tổng kết</button>
+      <button id="newGame">Chơi lại từ đầu</button>
+    </div>
+    <div id="confirmBox" class="tools" hidden>
+      <span>Xoá hết các ván và về 0?</span>
+      <button id="yes" style="background:var(--red)">Xoá hết</button><button id="no">Thôi</button>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap panel">
+    <h2 id="title">Ván 1</h2>
+    <p class="hint">Bấm tên người thắng, rồi nhập số điểm mất của 3 người còn lại. Người thắng được tổng.</p>
+    <div id="rows"></div>
+    <div class="err" id="msg"></div>
+    <button class="primary" id="save">Ghi ván</button>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>Các ván đã chơi</h2>
+    <div class="scroll"><table><thead id="hHead"></thead><tbody id="hBody"></tbody><tfoot id="hFoot"></tfoot></table></div>
+  </div>
+</section>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const KEY='so-sam-v2';
+const NAMES=['Thắng','Ánh','Phương','Tiệp'];
+const SUITS=[['♠','#1a1a1a'],['♥','#d7263d'],['♦','#d7263d'],['♣','#1a1a1a']];
+let rounds=[];
+try{rounds=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(rounds))}catch(e){}};
+const $=id=>document.getElementById(id);
+const sg=n=>(n>0?'+':'')+n;
+const cls=n=>n>0?'pos':n<0?'neg':'';
+let win=null,val=['','','',''];
+
+const totals=()=>{const t=[0,0,0,0];for(const r of rounds)r.forEach((v,i)=>t[i]+=v);return t};
+const lost=()=>val.reduce((s,v,i)=>i===win?s:s+(parseInt(v)||0),0);
+
+function renderTop(){
+  const t=totals();
+  $('players').innerHTML=NAMES.map((n,i)=>`<div class="pc"><span class="s" style="color:${SUITS[i][1]}">${SUITS[i][0]}</span>
+    <div class="nm">${n}</div><div class="pt ${cls(t[i])}">${sg(t[i])}</div></div>`).join('');
+  $('sub').textContent=rounds.length?`Đã chơi ${rounds.length} ván`:'Chưa có ván nào';
+  $('title').textContent='Ván '+(rounds.length+1);
+  $('undo').disabled=!rounds.length;
+}
+
+function renderRows(){
+  $('rows').innerHTML=NAMES.map((n,i)=>`<div class="row">
+    <button data-win="${i}" aria-pressed="${win===i}">${n}${win===i?' · thắng':''}</button>
+    ${win===i?`<div class="got pos" id="got">+${lost()}</div>`:
+      `<input id="in${i}" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="${val[i]}" data-i="${i}" aria-label="Điểm mất của ${n}" ${win===null?'disabled':''}>`}
+  </div>`).join('');
+}
+
+function renderHistory(){
+  $('hHead').innerHTML=`<tr><th>Ván</th>${NAMES.map(n=>`<th>${n}</th>`).join('')}<th></th></tr>`;
+  if(!rounds.length){$('hBody').innerHTML='<tr><td colspan="6" class="empty">Chưa có ván nào.</td></tr>';$('hFoot').innerHTML='';return}
+  $('hBody').innerHTML=rounds.map((r,k)=>`<tr><td>${k+1}</td>${r.map(v=>`<td class="${cls(v)}">${sg(v)}</td>`).join('')}<td><button data-del="${k}">Xoá</button></td></tr>`).join('');
+  const t=totals();
+  $('hFoot').innerHTML=`<tr><td>Tổng</td>${t.map(v=>`<td class="${cls(v)}">${sg(v)}</td>`).join('')}<td></td></tr>`;
+}
+
+const all=()=>{renderTop();renderRows();renderHistory()};
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1600)};
+const others=()=>[0,1,2,3].filter(i=>i!==win);
+
+function record(){
+  if(win===null){$('msg').textContent='Chọn người thắng trước';return}
+  const total=lost();
+  if(!total){$('msg').textContent='Nhập số điểm mất của 3 người';return}
+  rounds.push(NAMES.map((_,i)=>i===win?total:-(parseInt(val[i])||0)));
+  save();win=null;val=['','','',''];$('msg').textContent='';all();toast('Đã ghi ván '+rounds.length);
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.win!==undefined){win=+b.dataset.win;val[win]='';$('msg').textContent='';renderRows();$('in'+others()[0]).focus()}
+  else if(b.dataset.del!==undefined){rounds.splice(+b.dataset.del,1);save();all();toast('Đã xoá ván')}
+});
+document.addEventListener('input',e=>{
+  const i=e.target.dataset.i;if(i===undefined)return;
+  e.target.value=e.target.value.replace(/\D/g,'').slice(0,4);val[+i]=e.target.value;
+  const g=$('got');if(g)g.textContent='+'+lost();
+});
+document.addEventListener('keydown',e=>{
+  const i=e.target.dataset.i;if(i===undefined||e.key!=='Enter')return;
+  e.preventDefault();const o=others(),k=o.indexOf(+i);
+  if(k<o.length-1)$('in'+o[k+1]).focus();else record();
+});
+$('save').onclick=record;
+$('undo').onclick=()=>{rounds.pop();save();all();toast('Đã hoàn tác')};
+$('newGame').onclick=()=>{$('confirmBox').hidden=false};
+$('no').onclick=()=>{$('confirmBox').hidden=true};
+$('yes').onclick=()=>{rounds=[];save();$('confirmBox').hidden=true;all();toast('Đã xoá, chơi lại')};
+$('copy').onclick=async()=>{const t=totals();
+  const txt=`Tổng kết Sâm – ${rounds.length} ván\n`+NAMES.map((n,i)=>`${n}: ${sg(t[i])}`).join('\n');
+  try{await navigator.clipboard.writeText(txt);toast('Đã chép')}catch(e){toast('Không chép được')}};
+
+all();
+}
+</script>
+</body>
+</html>
